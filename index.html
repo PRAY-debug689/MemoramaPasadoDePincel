@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Memorama Dual PRO</title>
+
+<style>
+body {
+  font-family: Arial;
+  text-align: center;
+  background: #0f172a;
+  color: white;
+}
+
+.tablero {
+  display: grid;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.carta {
+  width: 70px;
+  height: 70px;
+  background: #22c55e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25px;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.volteada {
+  background: white;
+  color: black;
+}
+
+button {
+  padding: 8px;
+  margin: 5px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+}
+
+.hardcore {
+  background: crimson;
+  color: white;
+}
+
+.normal {
+  background: #3b82f6;
+  color: white;
+}
+
+.ranking {
+  margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🧠 Memorama Dual PRO</h1>
+
+<input id="nombre" placeholder="Tu nombre">
+
+<br>
+<button class="normal" onclick="iniciarJuego(false)">Modo Normal</button>
+<button class="hardcore" onclick="iniciarJuego(true)">Modo Hardcore 💀</button>
+
+<p>🏆 Puntos: <span id="puntos">0</span></p>
+<p>🔁 Ronda: <span id="ronda">1</span></p>
+<p id="vidasTexto">❤️ Vidas: <span id="vidas">5</span></p>
+
+<div class="tablero" id="tablero"></div>
+
+<div class="ranking">
+  <h2>👑 Ranking</h2>
+  <ul id="listaRanking"></ul>
+</div>
+
+<script>
+const emojisBase = ["🍎","🐶","🚗","🎮","🐱","🍕","👻","⚽","🔥","🎵"];
+
+let cartas = [];
+let primera = null;
+let bloqueo = false;
+let puntos = 0;
+let ronda = 1;
+let vidas = 5;
+let modoHardcore = false;
+let nombreJugador = "";
+
+function iniciarJuego(hardcore) {
+  nombreJugador = document.getElementById("nombre").value || "Anónimo";
+  puntos = 0;
+  ronda = 1;
+  vidas = 5;
+  modoHardcore = hardcore;
+
+  // 👇 ocultar o mostrar vidas según modo
+  document.getElementById("vidasTexto").style.display = hardcore ? "block" : "none";
+
+  crearTablero();
+}
+
+function crearTablero() {
+  const tablero = document.getElementById("tablero");
+  tablero.innerHTML = "";
+
+  vidas = 5;
+  document.getElementById("vidas").textContent = vidas;
+
+  let pares = 4 + ronda;
+  let seleccion = emojisBase.slice(0, pares);
+  cartas = [...seleccion, ...seleccion].sort(() => Math.random() - 0.5);
+
+  let columnas = Math.ceil(Math.sqrt(cartas.length));
+  tablero.style.gridTemplateColumns = `repeat(${columnas}, 70px)`;
+
+  let parejasEncontradas = 0;
+
+  cartas.forEach((emoji) => {
+    const carta = document.createElement("div");
+    carta.classList.add("carta");
+    carta.dataset.valor = emoji;
+
+    carta.addEventListener("click", function () {
+      if (bloqueo || this.classList.contains("volteada")) return;
+
+      this.textContent = this.dataset.valor;
+      this.classList.add("volteada");
+
+      if (!primera) {
+        primera = this;
+        return;
+      }
+
+      if (primera.dataset.valor === this.dataset.valor) {
+        puntos += 10;
+        parejasEncontradas++;
+        primera = null;
+
+        if (parejasEncontradas === pares) {
+          ronda++;
+          if (ronda > 5) {
+            guardarRanking();
+            alert("🏆 Fin del juego! Puntos: " + puntos);
+            return;
+          }
+          setTimeout(crearTablero, 800);
+        }
+
+      } else {
+        puntos -= 2;
+
+        // 💀 Solo pierde vidas en hardcore
+        if (modoHardcore) {
+          vidas--;
+
+          if (vidas <= 0) {
+            guardarRanking();
+            alert("💀 Te quedaste sin vidas! Puntos: " + puntos);
+            return;
+          }
+        }
+
+        bloqueo = true;
+        setTimeout(() => {
+          this.textContent = "";
+          primera.textContent = "";
+          this.classList.remove("volteada");
+          primera.classList.remove("volteada");
+          primera = null;
+          bloqueo = false;
+        }, 700);
+      }
+
+      actualizarUI();
+    });
+
+    tablero.appendChild(carta);
+  });
+
+  actualizarUI();
+
+  // 👀 preview solo en hardcore
+  if (modoHardcore) {
+    mostrarPreview();
+  }
+}
+
+function mostrarPreview() {
+  const cartasDOM = document.querySelectorAll(".carta");
+
+  cartasDOM.forEach(c => {
+    c.textContent = c.dataset.valor;
+  });
+
+  setTimeout(() => {
+    cartasDOM.forEach(c => {
+      c.textContent = "";
+    });
+  }, 2000);
+}
+
+function actualizarUI() {
+  document.getElementById("puntos").textContent = puntos;
+  document.getElementById("ronda").textContent = ronda;
+  document.getElementById("vidas").textContent = vidas;
+}
+
+// 👑 ranking separado
+function guardarRanking() {
+  let key = modoHardcore ? "rankingHardcore" : "rankingNormal";
+  let ranking = JSON.parse(localStorage.getItem(key)) || [];
+
+  ranking.push({ nombre: nombreJugador, puntos });
+  ranking.sort((a,b) => b.puntos - a.puntos);
+  ranking = ranking.slice(0, 5);
+
+  localStorage.setItem(key, JSON.stringify(ranking));
+  mostrarRanking();
+}
+
+function mostrarRanking() {
+  let key = modoHardcore ? "rankingHardcore" : "rankingNormal";
+  let ranking = JSON.parse(localStorage.getItem(key)) || [];
+
+  const lista = document.getElementById("listaRanking");
+  lista.innerHTML = "";
+
+  ranking.forEach(j => {
+    let li = document.createElement("li");
+    li.textContent = j.nombre + " - " + j.puntos;
+    lista.appendChild(li);
+  });
+}
+</script>
+
+</body>
+</html>
